@@ -1,0 +1,50 @@
+version: '3.8'
+services:
+  db_master:
+    image: ankane/pgvector:v0.5.1
+    container_name: mes_master_db
+    env_file: .env
+    environment:
+      - POSTGRES_USER=${DB_MASTER_USER}
+      - POSTGRES_PASSWORD=${DB_MASTER_PASSWORD}
+      - POSTGRES_DB=${DB_MASTER_DB}
+    volumes:
+      - pg_master_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  db_sensor:
+    image: ankane/pgvector:v0.5.1
+    container_name: mes_sensor_db
+    env_file: .env
+    environment:
+      - POSTGRES_USER=${DB_SENSOR_USER}
+      - POSTGRES_PASSWORD=${DB_SENSOR_PASSWORD}
+      - POSTGRES_DB=${DB_SENSOR_DB}
+    volumes:
+      - pg_sensor_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  fastapi:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: mes_copilot_api
+    env_file:
+      - .env
+    environment:
+      - DATABASE_MASTER_URL=postgresql://${DB_MASTER_USER}:${DB_MASTER_PASSWORD}@db_master:${DB_MASTER_PORT}/${DB_MASTER_DB}
+      - DATABASE_SENSOR_URL=postgresql://${DB_SENSOR_USER}:${DB_SENSOR_PASSWORD}@db_sensor:${DB_SENSOR_PORT}/${DB_SENSOR_DB}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./app:/app:rw
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db_master
+      - db_sensor
+
+volumes:
+  pg_master_data:
+  pg_sensor_data:
